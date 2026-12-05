@@ -2,11 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ClaudeTokenTracker.Api.Models;
 
-/// <summary>Usage of one assistant API response, copied out of a Claude Code transcript.</summary>
+/// <summary>One row per assistant API response read from a Claude Code transcript.</summary>
 public class UsageMessage
 {
-    /// <summary>message.id + ":" + requestId. One API response is written as several
-    /// transcript lines that repeat the same usage, so this key deduplicates them.</summary>
+    /// <summary>Deduplication key, as <c>message.id:requestId</c>.</summary>
     [Key, MaxLength(200)]
     public string MessageKey { get; set; } = "";
 
@@ -21,24 +20,27 @@ public class UsageMessage
     public long CacheReadTokens { get; set; }
     public bool IsSidechain { get; set; }
 
-    /// <summary>Watch folder the row came from (null for rows imported from the old SQLite file).</summary>
+    /// <summary>Watch folder the row came from, as a normalized full path.</summary>
     [MaxLength(800)] public string? SourceFolder { get; set; }
 
     public DateTime IngestedUtc { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>How far each transcript file has been read.</summary>
+/// <summary>One row per transcript file the ingestor has read.</summary>
 public class TrackedFile
 {
-    /// <summary>SHA-256 of the lower-cased full path (SQL Server limits key size, paths can be long).</summary>
+    /// <summary>Key, as the SHA-256 hex of the lower-cased full path.</summary>
     [Key, MaxLength(64)]
     public string PathHash { get; set; } = "";
     public string Path { get; set; } = "";
+
+    /// <summary>Read position, in bytes from the start of the file.</summary>
     public long Offset { get; set; }
+
     public DateTime LastSeenUtc { get; set; }
 }
 
-/// <summary>A folder the watcher monitors (recursively, *.jsonl).</summary>
+/// <summary>One row per folder the watcher monitors for <c>*.jsonl</c> files, subfolders included.</summary>
 public class WatchFolder
 {
     public int Id { get; set; }

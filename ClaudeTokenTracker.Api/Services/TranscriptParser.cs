@@ -4,10 +4,10 @@ using ClaudeTokenTracker.Api.Models;
 
 namespace ClaudeTokenTracker.Api.Services;
 
-/// <summary>Turns one line of a Claude Code transcript (.jsonl) into a UsageMessage.</summary>
+/// <summary>The parser that turns one transcript line into a <see cref="UsageMessage"/>.</summary>
 public static class TranscriptParser
 {
-    /// <returns>A message for assistant lines that carry usage; null for everything else.</returns>
+    /// <summary>Returns the usage of one assistant transcript line.</summary>
     public static UsageMessage? Parse(ReadOnlySpan<byte> line, string filePath)
     {
         if (line.IsEmpty) return null;
@@ -43,8 +43,7 @@ public static class TranscriptParser
         }
     }
 
-    /// <summary>Project folder name: the folder directly under ".../projects".
-    /// Subagent files live in projects/&lt;project&gt;/&lt;session&gt;/subagents/.</summary>
+    /// <summary>Returns the name of the folder directly under the <c>projects</c> folder.</summary>
     private static string ProjectName(FileInfo file)
     {
         var dir = file.Directory;
@@ -56,15 +55,19 @@ public static class TranscriptParser
         return file.Directory?.Name ?? "";
     }
 
+    /// <summary>Returns a string property of a JSON object.</summary>
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
+    /// <summary>Returns an integer property of a JSON object.</summary>
     private static long Num(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : 0;
 
+    /// <summary>Returns a timestamp parsed as UTC.</summary>
     private static DateTime? ParseTime(string? s) =>
         DateTime.TryParse(s, CultureInfo.InvariantCulture,
             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var t) ? t : null;
 
+    /// <summary>Returns a string cut to a maximum length.</summary>
     private static string? Truncate(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
 }

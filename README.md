@@ -14,6 +14,19 @@ API only: the website is the separate `ClaudeTokenTracker-Frontend` project.
 cd ClaudeTokenTracker.Api; dotnet run --no-launch-profile     # API + watcher on http://localhost:5180
 ```
 
+## Test
+```powershell
+dotnet test ClaudeTokenTracker.Api.Tests/ClaudeTokenTracker.Api.Tests.csproj
+```
+`CommentTests` checks every C# comment against the Comments section of the workspace `CLAUDE.md`.
+The tests under `Services/` cover transcript parsing, ingestion, UTC JSON dates and watch folder paths. The ingestor
+tests run against an in-memory SQLite database and temporary files, so no SQL Server is needed.
+`UsageEndpointsTests` maps `MapUsageApi()` on an ASP.NET Core test server with in-memory SQLite instead of starting
+`Program`, which needs SQL Server and runs its migrations. Its service and JSON setup mirrors `Program.cs`, so keep the
+two in step. Query translation is checked against SQLite only, not SQL Server.
+`UsageHubTests` runs the watcher as a hosted service on a temporary folder, connects a SignalR client over long
+polling, writes transcripts and checks the `usageUpdated` counts the hub pushes.
+
 ## Install as a Windows Service (starts with Windows)
 Stop any `dotnet run` instance first (it uses the same port), then in an **Administrator** PowerShell:
 ```powershell
@@ -31,5 +44,23 @@ service. Run it again to update.
 
 ## Notes
 - It reads only the new bytes of each file, and saves each API response once (keyed on `message.id:requestId`).
+  Claude Code writes one API response as several transcript lines that repeat the same usage; the key deduplicates them.
+- Files are opened with full sharing because Claude Code may still be writing or deleting them. Only complete lines
+  are read; a half-written last line is read on the next change. A file shorter than its stored offset was rewritten
+  and is read again from the start (rows still dedupe).
+- `TrackedFiles` is keyed on a SHA-256 of the lower-cased full path because SQL Server limits key size and paths can
+  be long.
+- The watcher queues every `*.jsonl` change, waits 500 ms for a burst of writes to settle, then ingests. It also scans
+  every folder at startup, every `Tracker:RescanMinutes`, and whenever a `FileSystemWatcher` reports an error (buffer
+  overflow). Scans are cheap: unchanged files are skipped by offset.
+- The project name is the folder directly under `.../projects`; subagent transcripts live deeper, in
+  `projects/<project>/<session>/subagents/`.
+- Removing a watch folder stops watching only; usage already stored is kept. `SourceFolder` is null for rows from the
+  SQLite import.
+- SQL Server returns `datetime2` as `Kind=Unspecified`; `UtcDateTimeConverter` writes every time with a trailing `Z`
+  so the browser converts it to local time. "Today" in the summary starts at the server's local midnight; the daily
+  chart groups by the browser's local day using its `tzOffsetMinutes`.
+- As a Windows Service the working directory is System32, so the content root (appsettings and `logs/`) is set to the
+  exe folder. A bootstrap console logger catches startup failures before Serilog's configured logger takes over.
 - Schema changes: `dotnet ef migrations add <Name> -o Data/Migrations`; they're applied automatically at startup.
 - One-off import from the old SQLite store: `dotnet run -- --import-sqlite <path to usage.db>`.

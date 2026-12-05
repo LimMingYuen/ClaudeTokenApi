@@ -1,0 +1,69 @@
+# Build and test the Claude Token Tracker backend.
+#
+# Runs on every push to main and on every pull request into main.
+# Nothing here needs SQL Server or a secret: the tests use in-memory SQLite and temporary files,
+# and the migration check only compares the model to the snapshot.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  SOLUTION: ClaudeTokenTracker.slnx
+  API_PROJECT: ClaudeTokenTracker.Api/ClaudeTokenTracker.Api.csproj
+  TEST_PROJECT: ClaudeTokenTracker.Api.Tests/ClaudeTokenTracker.Api.Tests.csproj
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore ${{ env.SOLUTION }}
+
+      - name: Build
+        run: dotnet build ${{ env.SOLUTION }} --configuration Release --no-restore
+
+      - name: Test
+        run: >
+          dotnet test ${{ env.TEST_PROJECT }}
+          --configuration Release
+          --no-build
+          --logger trx
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+
+      # Migrations run at startup, so a missing migration stops the service booting. Fail the build instead.
+      # dotnet-ef builds the host from Program.cs but never connects to the database.
+      - name: Check for missing EF migration
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.0.*
+          dotnet ef migrations has-pending-model-changes --project ${{ env.API_PROJECT }} --configuration Release --no-build
+
+      # `dotnet list package --vulnerable` exits 0 even when it finds something, so read its output.
+      - name: Check for vulnerable packages
+        shell: pwsh
+        run: |
+          $report = dotnet list ${{ env.SOLUTION }} package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Host $report
+          if ($report -match 'has the following vulnerable packages') {
+            Write-Host "::error::Vulnerable NuGet packages found (see log above)."
+            exit 1
+          }

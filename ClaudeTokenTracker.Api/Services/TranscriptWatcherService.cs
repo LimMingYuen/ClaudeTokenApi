@@ -8,13 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClaudeTokenTracker.Api.Services;
 
+/// <summary>One watch folder status as sent to the GUI.</summary>
 public record FolderStatus(int Id, string Path, bool Enabled, bool Exists, bool Watching, DateTime? LastScanUtc);
 
-/// <summary>
-/// Keeps one FileSystemWatcher per enabled watch folder. Every change to a *.jsonl file
-/// is queued, debounced, and handed to the ingestor. Also scans everything at startup,
-/// every few minutes, and whenever a watcher reports an error (buffer overflow).
-/// </summary>
+/// <summary>The service that watches enabled folders and hands changed transcripts to <see cref="TranscriptIngestor"/>.</summary>
 public class TranscriptWatcherService(
     IServiceScopeFactory scopes,
     TranscriptIngestor ingestor,
@@ -25,7 +22,8 @@ public class TranscriptWatcherService(
     private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(500);
     private readonly TimeSpan _rescanEvery = TimeSpan.FromMinutes(config.GetValue("Tracker:RescanMinutes", 5));
 
-    private readonly ConcurrentDictionary<string, string> _pending = new(StringComparer.OrdinalIgnoreCase); // file -> folder
+    /// <summary>Queued files, as file path to watch folder path.</summary>
+    private readonly ConcurrentDictionary<string, string> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly Channel<bool> _signal = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
     private readonly Dictionary<int, (string Path, FileSystemWatcher Watcher)> _watchers = new();
     private readonly SemaphoreSlim _reloadLock = new(1, 1);
@@ -34,10 +32,11 @@ public class TranscriptWatcherService(
     public DateTime? LastChangeUtc { get; private set; }
     public DateTime? LastIngestUtc { get; private set; }
 
+    /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         await SeedFoldersAsync(ct);
-        await ReloadFoldersAsync(ct);   // also queues a full scan of each folder
+        await ReloadFoldersAsync(ct);
         Running = true;
 
         using var rescan = new PeriodicTimer(_rescanEvery);
@@ -51,7 +50,7 @@ public class TranscriptWatcherService(
             while (await _signal.Reader.WaitToReadAsync(ct))
             {
                 _signal.Reader.TryRead(out _);
-                await Task.Delay(Debounce, ct); // let a burst of writes settle
+                await Task.Delay(Debounce, ct);
                 await ProcessPendingAsync(ct);
             }
         }
@@ -63,6 +62,7 @@ public class TranscriptWatcherService(
         }
     }
 
+    /// <summary>Saves the usage of every queued file and sends the count of new rows over SignalR.</summary>
     private async Task ProcessPendingAsync(CancellationToken ct)
     {
         int added = 0;
@@ -79,6 +79,7 @@ public class TranscriptWatcherService(
         if (added > 0) await hub.Clients.All.SendAsync("usageUpdated", added, ct);
     }
 
+    /// <summary>Updates the queue with one changed transcript file.</summary>
     private void Enqueue(string file, string folder)
     {
         if (!file.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) return;
@@ -87,7 +88,7 @@ public class TranscriptWatcherService(
         _signal.Writer.TryWrite(true);
     }
 
-    /// <summary>Queue every transcript in a folder (cheap: unchanged files are skipped by offset).</summary>
+    /// <summary>Updates the queue with every transcript in one folder.</summary>
     public async Task ScanFolderAsync(int folderId, string folder, CancellationToken ct = default)
     {
         if (!Directory.Exists(folder)) return;
@@ -105,6 +106,7 @@ public class TranscriptWatcherService(
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.LastScanUtc, DateTime.UtcNow), ct);
     }
 
+    /// <summary>Updates the queue with every transcript in every watched folder.</summary>
     private async Task RescanAllAsync(CancellationToken ct)
     {
         List<(int, string)> list;
@@ -112,7 +114,7 @@ public class TranscriptWatcherService(
         foreach (var (id, path) in list) await ScanFolderAsync(id, path, ct);
     }
 
-    /// <summary>Sync the running watchers with the WatchFolders table. Call after any folder change.</summary>
+    /// <summary>Updates the running watchers to match the enabled watch folders.</summary>
     public async Task ReloadFoldersAsync(CancellationToken ct = default)
     {
         await _reloadLock.WaitAsync(ct);
@@ -149,6 +151,7 @@ public class TranscriptWatcherService(
         finally { _reloadLock.Release(); }
     }
 
+    /// <summary>Starts a file watcher on one watch folder.</summary>
     private FileSystemWatcher? CreateWatcher(WatchFolder folder)
     {
         if (!Directory.Exists(folder.Path))
@@ -174,6 +177,7 @@ public class TranscriptWatcherService(
         return w;
     }
 
+    /// <summary>Saves the configured default folders into an empty watch folder table.</summary>
     private async Task SeedFoldersAsync(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
@@ -185,10 +189,12 @@ public class TranscriptWatcherService(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Returns a folder path with quotes, environment variables and trailing separators resolved.</summary>
     public static string NormalizePath(string path) =>
         Path.GetFullPath(Environment.ExpandEnvironmentVariables(path.Trim().Trim('"')))
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
+    /// <summary>Loads the status of every watch folder.</summary>
     public async Task<List<FolderStatus>> GetFolderStatusAsync(CancellationToken ct = default)
     {
         using var scope = scopes.CreateScope();
