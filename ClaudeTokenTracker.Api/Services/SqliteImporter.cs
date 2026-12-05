@@ -6,9 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClaudeTokenTracker.Api.Services;
 
-/// <summary>One-time import of the usage.db written by the old Python tracker.</summary>
+/// <summary>The importer that copies usage rows from the old Python tracker's <c>usage.db</c>.</summary>
 public static class SqliteImporter
 {
+    /// <summary>Saves the rows of an old <c>usage.db</c> that are not stored yet.</summary>
     public static async Task<(int Read, int Added)> ImportAsync(string sqlitePath, UsageDbContext db)
     {
         await using var con = new SqliteConnection($"Data Source={sqlitePath};Mode=ReadOnly");

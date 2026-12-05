@@ -6,13 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClaudeTokenTracker.Api.Services;
 
-/// <summary>Reads the part of a transcript that has not been read yet and stores its usage.</summary>
+/// <summary>The service that stores the usage in the unread part of a transcript file.</summary>
 public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptIngestor> log)
 {
+    /// <summary>Returns the SHA-256 hex of a lower-cased full path.</summary>
     public static string HashPath(string path) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToLowerInvariant())));
 
-    /// <returns>Number of new usage rows stored.</returns>
+    /// <summary>Saves the new usage rows of one transcript file and returns their count.</summary>
     public async Task<int> IngestFileAsync(string filePath, string? sourceFolder, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
@@ -25,10 +26,9 @@ public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptI
         byte[] data;
         try
         {
-            // Claude Code may still be writing (or deleting) the file: share everything.
             await using var fs = new FileStream(filePath, FileMode.Open, FileAccess.Read,
                 FileShare.ReadWrite | FileShare.Delete, 1 << 16, useAsync: true);
-            if (fs.Length < offset) offset = 0;          // file was rewritten: read it again (rows dedupe)
+            if (fs.Length < offset) offset = 0;
             if (fs.Length == offset) return 0;
             fs.Seek(offset, SeekOrigin.Begin);
             data = new byte[fs.Length - offset];
@@ -36,7 +36,7 @@ public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptI
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            return 0; // deleted before we got to it
+            return 0;
         }
         catch (IOException ex)
         {
@@ -44,7 +44,6 @@ public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptI
             return 0;
         }
 
-        // Only consume complete lines; a half-written last line is read next time.
         int end = Array.LastIndexOf(data, (byte)'\n') + 1;
         var parsed = new Dictionary<string, UsageMessage>();
         int start = 0;

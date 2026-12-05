@@ -2,5 +2,5 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace ClaudeTokenTracker.Api.Hubs;
 
-/// <summary>Server -> browser only: sends "usageUpdated" (count of new rows) after each ingest.</summary>
+/// <summary>The hub that sends "usageUpdated" with the count of new rows to the browser.</summary>
 public class UsageHub : Hub;

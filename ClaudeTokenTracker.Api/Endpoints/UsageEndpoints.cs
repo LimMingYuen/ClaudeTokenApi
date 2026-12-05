@@ -5,28 +5,37 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClaudeTokenTracker.Api.Endpoints;
 
+/// <summary>One set of token totals as sent to the GUI.</summary>
 public record Totals(long Messages, long Input, long Output, long CacheWrite, long CacheRead)
 {
     public long Total => Input + Output + CacheWrite + CacheRead;
 }
+
+/// <summary>One usage summary as sent to the GUI.</summary>
 public record Summary(Totals AllTime, Totals Today, Totals Last7Days, Totals Last30Days, DateTime? FirstSeen, DateTime? LastSeen);
+
+/// <summary>One day of token totals as sent to the GUI.</summary>
 public record DailyRow(DateTime Day, Totals Totals);
+
+/// <summary>One breakdown group as sent to the GUI.</summary>
 public record BreakdownRow(string Key, Totals Totals, DateTime First, DateTime Last);
+
+/// <summary>One watch folder change as received from the GUI.</summary>
 public record FolderRequest(string Path, bool? Enabled);
 
+/// <summary>The endpoint group that maps the usage and watch folder API.</summary>
 public static class UsageEndpoints
 {
+    /// <summary>Builds the <c>/api</c> routes for usage and watch folders.</summary>
     public static void MapUsageApi(this WebApplication app)
     {
         var api = app.MapGroup("/api");
 
-        // ---- usage -------------------------------------------------------
-        // Optional filters on every usage endpoint: ?folder=<source folder path>
         api.MapGet("/usage/summary", async (UsageDbContext db, string? folder) =>
         {
             var q = Filter(db, folder, null);
             var now = DateTime.UtcNow;
-            var today = DateTime.Today.ToUniversalTime(); // local midnight
+            var today = DateTime.Today.ToUniversalTime();
             return new Summary(
                 await Sum(q),
                 await Sum(q.Where(m => m.Timestamp >= today)),
@@ -38,7 +47,6 @@ public static class UsageEndpoints
 
         api.MapGet("/usage/daily", async (UsageDbContext db, int? days, string? folder, int? tzOffsetMinutes) =>
         {
-            // Group by the browser's local day: shift UTC timestamps by its offset.
             var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
             var rows = await Filter(db, folder, days ?? 30)
                 .Select(m => new { Day = m.Timestamp.AddMinutes(offset).Date, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
@@ -86,7 +94,6 @@ public static class UsageEndpoints
             Folders = await watcher.GetFolderStatusAsync(),
         });
 
-        // ---- watch folders ------------------------------------------------
         api.MapGet("/folders", (TranscriptWatcherService w) => w.GetFolderStatusAsync());
 
         api.MapPost("/folders", async (FolderRequest req, UsageDbContext db, TranscriptWatcherService w) =>
@@ -118,7 +125,6 @@ public static class UsageEndpoints
             return Results.Ok(folder);
         });
 
-        // Stops watching only; usage already stored is kept.
         api.MapDelete("/folders/{id:int}", async (int id, UsageDbContext db, TranscriptWatcherService w) =>
         {
             var n = await db.WatchFolders.Where(f => f.Id == id).ExecuteDeleteAsync();
@@ -135,6 +141,7 @@ public static class UsageEndpoints
         });
     }
 
+    /// <summary>Checks a folder path entered in the GUI.</summary>
     private static string? Validate(string? input, out string path)
     {
         path = "";
@@ -147,6 +154,7 @@ public static class UsageEndpoints
         return null;
     }
 
+    /// <summary>Builds the usage query for one watch folder and day range.</summary>
     private static IQueryable<UsageMessage> Filter(UsageDbContext db, string? folder, int? days)
     {
         var q = db.UsageMessages.AsNoTracking();
@@ -159,6 +167,7 @@ public static class UsageEndpoints
         return q;
     }
 
+    /// <summary>Loads the token totals of a usage query.</summary>
     private static async Task<Totals> Sum(IQueryable<UsageMessage> q)
     {
         var t = await q.GroupBy(_ => 1).Select(g => new Totals(

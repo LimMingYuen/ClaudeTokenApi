@@ -3,13 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace ClaudeTokenTracker.Api.Services;
 
-/// <summary>SQL Server datetime2 comes back as Kind=Unspecified; all stored times are UTC,
-/// so write them with a trailing "Z" for the browser to convert to local time.</summary>
+/// <summary>The converter that writes every <see cref="DateTime"/> as UTC.</summary>
 public class UtcDateTimeConverter : JsonConverter<DateTime>
 {
+    /// <inheritdoc />
     public override DateTime Read(ref Utf8JsonReader reader, Type t, JsonSerializerOptions o) =>
         reader.GetDateTime().ToUniversalTime();
 
+    /// <inheritdoc />
     public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions o) =>
         writer.WriteStringValue(DateTime.SpecifyKind(value, DateTimeKind.Utc));
 }
