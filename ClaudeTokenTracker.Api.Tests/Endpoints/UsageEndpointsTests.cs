@@ -120,6 +120,24 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Hourly_groups_by_local_day_and_hour_using_the_time_zone_offset()
+    {
+        var day = now.Date.AddDays(-2);
+        await SaveAsync(
+            Message("a", day.AddHours(9).AddMinutes(10), 1),
+            Message("b", day.AddHours(9).AddMinutes(50), 2),
+            Message("c", day.AddHours(23).AddMinutes(30), 4),
+            Message("old", now.AddDays(-40), 8));
+
+        var utc = await client.GetFromJsonAsync<List<HourlyRow>>("/api/usage/hourly?days=30&tzOffsetMinutes=0");
+        var plusTwo = await client.GetFromJsonAsync<List<HourlyRow>>("/api/usage/hourly?days=30&tzOffsetMinutes=120");
+
+        Assert.Equal([(day, 9, 3L), (day, 23, 4L)], utc!.Select(r => (r.Day, r.Hour, r.Totals.Input)));
+        Assert.Equal(new Totals(2, 3, 30, 300, 3000), utc![0].Totals);
+        Assert.Equal([(day, 11, 3L), (day.AddDays(1), 1, 4L)], plusTwo!.Select(r => (r.Day, r.Hour, r.Totals.Input)));
+    }
+
+    [Fact]
     public async Task Breakdown_groups_by_model_and_orders_by_total()
     {
         await SaveAsync(

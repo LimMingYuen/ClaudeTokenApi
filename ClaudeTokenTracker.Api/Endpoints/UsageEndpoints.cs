@@ -17,6 +17,9 @@ public record Summary(Totals AllTime, Totals Today, Totals Last7Days, Totals Las
 /// <summary>One day of token totals as sent to the GUI.</summary>
 public record DailyRow(DateTime Day, Totals Totals);
 
+/// <summary>One local hour of token totals as sent to the GUI.</summary>
+public record HourlyRow(DateTime Day, int Hour, Totals Totals);
+
 /// <summary>One breakdown group as sent to the GUI.</summary>
 public record BreakdownRow(string Key, Totals Totals, DateTime First, DateTime Last);
 
@@ -58,6 +61,21 @@ public static class UsageEndpoints
                 })
                 .OrderBy(g => g.Key).ToListAsync();
             return rows.Select(g => new DailyRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R)));
+        });
+
+        api.MapGet("/usage/hourly", async (UsageDbContext db, int? days, string? folder, int? tzOffsetMinutes) =>
+        {
+            var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
+            var rows = await Filter(db, folder, days ?? 30)
+                .Select(m => new { Local = m.Timestamp.AddMinutes(offset), m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
+                .GroupBy(m => new { m.Local.Date, m.Local.Hour })
+                .Select(g => new
+                {
+                    g.Key.Date, g.Key.Hour, N = g.LongCount(), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
+                    W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
+                })
+                .OrderBy(g => g.Date).ThenBy(g => g.Hour).ToListAsync();
+            return rows.Select(g => new HourlyRow(g.Date, g.Hour, new Totals(g.N, g.I, g.O, g.W, g.R)));
         });
 
         api.MapGet("/usage/breakdown", async (UsageDbContext db, string? by, int? days, string? folder) =>
