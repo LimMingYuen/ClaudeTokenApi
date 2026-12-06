@@ -24,11 +24,7 @@ try
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
         .Enrich.FromLogContext()
-        .WriteTo.Console()
-        .WriteTo.File(
-            Path.Combine(builder.Environment.ContentRootPath, "logs", "tracker-.log"),
-            rollingInterval: RollingInterval.Day,
-            retainedFileCountLimit: 14));
+        .WriteTo.Console());
 
     builder.Services.AddDbContext<UsageDbContext>(o =>
         o.UseSqlServer(builder.Configuration.GetConnectionString("Usage")));
