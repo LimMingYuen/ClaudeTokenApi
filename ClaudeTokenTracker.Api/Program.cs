@@ -4,6 +4,7 @@ using ClaudeTokenTracker.Api.Endpoints;
 using ClaudeTokenTracker.Api.Hubs;
 using ClaudeTokenTracker.Api.Services;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 using Serilog;
 
 Log.Logger = new LoggerConfiguration()
@@ -29,6 +30,7 @@ try
     builder.Services.AddDbContext<UsageDbContext>(o =>
         o.UseSqlServer(builder.Configuration.GetConnectionString("Usage")));
     builder.Services.AddSignalR();
+    builder.Services.AddOpenApi();
 
     var origins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
     if (origins.Length == 0) throw new InvalidOperationException("Cors:AllowedOrigins must list the UI's origin(s).");
@@ -59,6 +61,12 @@ try
     app.UseCors();
     app.MapUsageApi();
     app.MapHub<UsageHub>("/hubs/usage");
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi();
+        app.MapScalarApiReference();
+    }
 
     app.Run();
 }

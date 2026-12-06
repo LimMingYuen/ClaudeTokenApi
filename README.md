@@ -13,6 +13,9 @@ API only: the website is the separate `ClaudeTokenTracker-Frontend` project.
 ```powershell
 cd ClaudeTokenTracker.Api; dotnet run --no-launch-profile     # API + watcher on http://localhost:5180
 ```
+The OpenAPI document (`/openapi/v1.json`) and the Scalar API reference (`/scalar`) are mapped only in the Development
+environment: run `dotnet run` with the `http` launch profile, which also opens `/scalar` in the browser, or set
+`ASPNETCORE_ENVIRONMENT=Development`.
 
 ## Test
 ```powershell
