@@ -32,8 +32,9 @@ Stop any `dotnet run` instance first (it uses the same port), then in an **Admin
 ```powershell
 .\install-service.ps1
 ```
-Publishes to `C:\Services\ClaudeTokenTracker`, grants the service account database access and installs/starts the
-service. Run it again to update.
+Publishes a self-contained `win-x64` build (the .NET runtime is included, so the service does not depend on an
+installed one) to `C:\Services\ClaudeTokenTracker`, grants the service account database access and installs/starts the
+service. Run it again to update; runtime security patches arrive only that way.
 
 ## Configuration (`appsettings.json`)
 - `Urls`: where the API listens (`http://localhost:5180`).

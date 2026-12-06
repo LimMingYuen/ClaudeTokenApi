@@ -4,7 +4,7 @@
 #Requires -RunAsAdministrator
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$target = 'C:\Services\ClaudeTokenTracker'
+$target = 'C:\inetpub\ClaudeToken\ClaudeTokenApi'
 $name = 'ClaudeTokenTracker'
 
 if (Get-Service $name -ErrorAction SilentlyContinue) {
@@ -13,7 +13,7 @@ if (Get-Service $name -ErrorAction SilentlyContinue) {
 }
 
 Write-Host "1/3 Publishing API to $target..."
-dotnet publish "$root\ClaudeTokenTracker.Api" -c Release -o $target
+dotnet publish "$root\ClaudeTokenTracker.Api" -c Release -r win-x64 --self-contained -o $target
 if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 
 Write-Host '2/3 Granting the service account access to SQL Server...'
