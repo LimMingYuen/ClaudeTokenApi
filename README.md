@@ -61,7 +61,7 @@ service. Run it again to update; runtime security patches arrive only that way.
 - SQL Server returns `datetime2` as `Kind=Unspecified`; `UtcDateTimeConverter` writes every time with a trailing `Z`
   so the browser converts it to local time. "Today" in the summary starts at the server's local midnight; the daily
   chart groups by the browser's local day using its `tzOffsetMinutes`.
-- As a Windows Service the working directory is System32, so the content root (appsettings and `logs/`) is set to the
-  exe folder. A bootstrap console logger catches startup failures before Serilog's configured logger takes over.
+- As a Windows Service the working directory is System32, so the content root (appsettings) is set to the exe
+  folder. Log files go to `Serilog:WriteTo` → `C:/ApplicationLog/ClaudeTokenTrackerLog/tracker-<date>.log`. A bootstrap console logger catches startup failures before Serilog's configured logger takes over.
 - Schema changes: `dotnet ef migrations add <Name> -o Data/Migrations`; they're applied automatically at startup.
 - One-off import from the old SQLite store: `dotnet run -- --import-sqlite <path to usage.db>`.
