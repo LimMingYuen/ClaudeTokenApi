@@ -50,9 +50,14 @@ try
         await db.Database.MigrateAsync();
 
         var i = Array.IndexOf(args, "--import-sqlite");
-        if (i >= 0 && i + 1 < args.Length)
+        if (i >= 0)
         {
-            var (read, added) = await SqliteImporter.ImportAsync(args[i + 1], db);
+            if (i + 2 >= args.Length)
+            {
+                Console.WriteLine("Usage: --import-sqlite <path to usage.db> <watch folder of the transcripts>");
+                return;
+            }
+            var (read, added) = await SqliteImporter.ImportAsync(args[i + 1], args[i + 2], db);
             Console.WriteLine($"Imported {added} new of {read} rows from {args[i + 1]}");
             return;
         }

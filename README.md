@@ -59,12 +59,14 @@ service. Run it again to update; runtime security patches arrive only that way.
   overflow). Scans are cheap: unchanged files are skipped by offset.
 - The project name is the folder directly under `.../projects`; subagent transcripts live deeper, in
   `projects/<project>/<session>/subagents/`.
-- Removing a watch folder stops watching only; usage already stored is kept. `SourceFolder` is null for rows from the
-  SQLite import.
+- Removing a watch folder stops watching only; usage already stored is kept.
+- The SQLite import tags every row with the watch folder given on the command line, since `usage.db` stores no file
+  paths. It takes the project from `cwd` (every non-alphanumeric character becomes `-`, the same naming Claude Code uses
+  for project folders), because the old tracker named subagent rows `subagents`.
 - SQL Server returns `datetime2` as `Kind=Unspecified`; `UtcDateTimeConverter` writes every time with a trailing `Z`
   so the browser converts it to local time. "Today" in the summary starts at the server's local midnight; the daily
   chart groups by the browser's local day using its `tzOffsetMinutes`.
 - As a Windows Service the working directory is System32, so the content root (appsettings) is set to the exe
   folder. Log files go to `Serilog:WriteTo` → `C:/ApplicationLog/ClaudeTokenTrackerLog/tracker-<date>.log`. A bootstrap console logger catches startup failures before Serilog's configured logger takes over.
 - Schema changes: `dotnet ef migrations add <Name> -o Data/Migrations`; they're applied automatically at startup.
-- One-off import from the old SQLite store: `dotnet run -- --import-sqlite <path to usage.db>`.
+- One-off import from the old SQLite store: `dotnet run -- --import-sqlite <path to usage.db> <watch folder>`.
