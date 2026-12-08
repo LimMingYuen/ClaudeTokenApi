@@ -20,7 +20,7 @@ public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptI
         var db = scope.ServiceProvider.GetRequiredService<UsageDbContext>();
 
         var hash = HashPath(filePath);
-        var tracked = await db.TrackedFiles.FindAsync([hash], ct);
+        var tracked = await db.TrackedFiles.FirstOrDefaultAsync(t => t.PathHash == hash, ct);
         long offset = tracked?.Offset ?? 0;
 
         byte[] data;
@@ -60,11 +60,12 @@ public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptI
         }
 
         int added = 0;
+        var rolledUpUntil = await RetentionService.LoadRolledUpUntilAsync(db, ct);
         foreach (var chunk in parsed.Keys.Chunk(500))
         {
             var existing = await db.UsageMessages.Where(m => chunk.Contains(m.MessageKey))
                 .Select(m => m.MessageKey).ToListAsync(ct);
-            var fresh = chunk.Except(existing).Select(k => parsed[k]).ToList();
+            var fresh = chunk.Except(existing).Select(k => parsed[k]).Where(m => m.Timestamp >= rolledUpUntil).ToList();
             db.UsageMessages.AddRange(fresh);
             added += fresh.Count;
         }
