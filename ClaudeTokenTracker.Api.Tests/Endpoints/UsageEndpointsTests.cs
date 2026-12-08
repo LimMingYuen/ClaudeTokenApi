@@ -9,8 +9,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace ClaudeTokenTracker.Api.Tests.Endpoints;
 
@@ -176,6 +178,35 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         var rows = await client.GetFromJsonAsync<List<BreakdownRow>>("/api/usage/breakdown");
 
         Assert.Equal(["p2", "p1"], rows!.Select(r => r.Key));
+    }
+
+    [Fact]
+    public async Task Every_total_is_the_same_after_old_usage_is_rolled_up()
+    {
+        await SaveAsync(
+            Message("1", now.AddDays(-50).AddMinutes(-7), 1, model: "opus", folder: @"C:"),
+            Message("2", now.AddDays(-50).AddMinutes(-3), 2, model: "opus", folder: @"C:"),
+            Message("3", now.AddDays(-50), 4, model: "haiku", project: "p2"),
+            Message("4", now.AddDays(-45).AddHours(5), 8, model: "opus", folder: @"C:"),
+            Message("5", now.AddDays(-2), 16, model: "opus", folder: @"C:"),
+            Message("6", now, 32, model: "haiku"));
+        string[] urls =
+        [
+            "/api/usage/summary", "/api/usage/summary?folder=C:%5Ca",
+            "/api/usage/daily?days=90&tzOffsetMinutes=0", "/api/usage/daily?days=90&tzOffsetMinutes=480",
+            "/api/usage/hourly?days=90&tzOffsetMinutes=-300",
+            "/api/usage/breakdown?by=project", "/api/usage/breakdown?by=model",
+            "/api/usage/breakdown?by=session", "/api/usage/breakdown?by=folder&days=90",
+        ];
+        var before = await LoadAllAsync(urls);
+
+        var retention = new RetentionService(app.Services.GetRequiredService<IServiceScopeFactory>(),
+            new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Retention:UsageDays"] = "30" }).Build(),
+            NullLogger<RetentionService>.Instance);
+        var (rolledUp, _) = await retention.PurgeAsync(default);
+
+        Assert.Equal(4, rolledUp);
+        Assert.Equal(before, await LoadAllAsync(urls));
     }
 
     [Fact]
@@ -349,6 +380,14 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         await using var db = Db();
         db.UsageMessages.AddRange(messages);
         await db.SaveChangesAsync();
+    }
+
+    /// <summary>Loads the body of each URL in turn.</summary>
+    private async Task<List<string>> LoadAllAsync(IEnumerable<string> urls)
+    {
+        var bodies = new List<string>();
+        foreach (var url in urls) bodies.Add(await client.GetStringAsync(url));
+        return bodies;
     }
 
     /// <summary>Saves one subfolder of the temporary root through the API and returns its id.</summary>

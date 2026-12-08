@@ -48,12 +48,13 @@ public static class SqliteImporter
         }
 
         int added = 0;
+        var rolledUpUntil = await RetentionService.LoadRolledUpUntilAsync(db, default);
         foreach (var chunk in rows.Chunk(500))
         {
             var keys = chunk.Select(x => x.MessageKey).ToList();
             var existing = (await db.UsageMessages.Where(m => keys.Contains(m.MessageKey))
                 .Select(m => m.MessageKey).ToListAsync()).ToHashSet();
-            var fresh = chunk.Where(x => !existing.Contains(x.MessageKey)).ToList();
+            var fresh = chunk.Where(x => !existing.Contains(x.MessageKey) && x.Timestamp >= rolledUpUntil).ToList();
             db.UsageMessages.AddRange(fresh);
             added += fresh.Count;
             await db.SaveChangesAsync();

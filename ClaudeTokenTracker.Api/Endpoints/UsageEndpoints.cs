@@ -23,6 +23,31 @@ public record HourlyRow(DateTime Day, int Hour, Totals Totals);
 /// <summary>One breakdown group as sent to the GUI.</summary>
 public record BreakdownRow(string Key, Totals Totals, DateTime First, DateTime Last);
 
+/// <summary>The row shape that the usage queries read from both usage rows and hourly totals.</summary>
+public class UsageRow
+{
+    /// <summary>Message time, or start of the hour for a total, in UTC.</summary>
+    public DateTime Timestamp { get; init; }
+
+    /// <summary>Earliest message time, in UTC.</summary>
+    public DateTime First { get; init; }
+
+    /// <summary>Latest message time, in UTC.</summary>
+    public DateTime Last { get; init; }
+
+    public string SessionId { get; init; } = "";
+    public string Project { get; init; } = "";
+    public string? Model { get; init; }
+    public string? SourceFolder { get; init; }
+
+    /// <summary>Number of usage rows, 1 for a single message.</summary>
+    public long Messages { get; init; }
+    public long InputTokens { get; init; }
+    public long OutputTokens { get; init; }
+    public long CacheCreationTokens { get; init; }
+    public long CacheReadTokens { get; init; }
+}
+
 /// <summary>One watch folder change as received from the GUI.</summary>
 public record FolderRequest(string Path, bool? Enabled);
 
@@ -44,19 +69,19 @@ public static class UsageEndpoints
                 await Sum(q.Where(m => m.Timestamp >= today)),
                 await Sum(q.Where(m => m.Timestamp >= now.AddDays(-7))),
                 await Sum(q.Where(m => m.Timestamp >= now.AddDays(-30))),
-                await q.MinAsync(m => (DateTime?)m.Timestamp),
-                await q.MaxAsync(m => (DateTime?)m.Timestamp));
+                await q.MinAsync(m => (DateTime?)m.First),
+                await q.MaxAsync(m => (DateTime?)m.Last));
         });
 
         api.MapGet("/usage/daily", async (UsageDbContext db, int? days, string? folder, int? tzOffsetMinutes) =>
         {
             var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
             var rows = await Filter(db, folder, days ?? 30)
-                .Select(m => new { Day = m.Timestamp.AddMinutes(offset).Date, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
+                .Select(m => new { Day = m.Timestamp.AddMinutes(offset).Date, m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
                 .GroupBy(m => m.Day)
                 .Select(g => new
                 {
-                    g.Key, N = g.LongCount(), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
+                    g.Key, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
                     W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
                 })
                 .OrderBy(g => g.Key).ToListAsync();
@@ -67,11 +92,11 @@ public static class UsageEndpoints
         {
             var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
             var rows = await Filter(db, folder, days ?? 30)
-                .Select(m => new { Local = m.Timestamp.AddMinutes(offset), m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
+                .Select(m => new { Local = m.Timestamp.AddMinutes(offset), m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
                 .GroupBy(m => new { m.Local.Date, m.Local.Hour })
                 .Select(g => new
                 {
-                    g.Key.Date, g.Key.Hour, N = g.LongCount(), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
+                    g.Key.Date, g.Key.Hour, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
                     W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
                 })
                 .OrderBy(g => g.Date).ThenBy(g => g.Hour).ToListAsync();
@@ -90,16 +115,18 @@ public static class UsageEndpoints
             };
             var rows = await grouped.Select(g => new
             {
-                g.Key, N = g.LongCount(), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
+                g.Key, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
                 W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
-                First = g.Min(x => x.Timestamp), Last = g.Max(x => x.Timestamp),
+                First = g.Min(x => x.First), Last = g.Max(x => x.Last),
             }).ToListAsync();
             return rows.Select(g => new BreakdownRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R), g.First, g.Last))
                 .OrderByDescending(r => r.Totals.Total);
         });
 
         api.MapGet("/usage/recent", async (UsageDbContext db, int? take, string? folder) =>
-            await Filter(db, folder, null).OrderByDescending(m => m.Timestamp)
+            await db.UsageMessages.AsNoTracking()
+                .Where(m => string.IsNullOrEmpty(folder) || m.SourceFolder == folder)
+                .OrderByDescending(m => m.Timestamp)
                 .Take(Math.Clamp(take ?? 50, 1, 500)).ToListAsync());
 
         api.MapGet("/status", async (UsageDbContext db, TranscriptWatcherService watcher) => new
@@ -172,10 +199,22 @@ public static class UsageEndpoints
         return null;
     }
 
-    /// <summary>Builds the usage query for one watch folder and day range.</summary>
-    private static IQueryable<UsageMessage> Filter(UsageDbContext db, string? folder, int? days)
+    /// <summary>Builds the usage query over usage rows and hourly totals for one watch folder and day range.</summary>
+    private static IQueryable<UsageRow> Filter(UsageDbContext db, string? folder, int? days)
     {
-        var q = db.UsageMessages.AsNoTracking();
+        var q = db.UsageMessages.Select(m => new UsageRow
+        {
+            Timestamp = m.Timestamp, First = m.Timestamp, Last = m.Timestamp, SessionId = m.SessionId,
+            Project = m.Project, Model = m.Model, SourceFolder = m.SourceFolder, Messages = 1,
+            InputTokens = m.InputTokens, OutputTokens = m.OutputTokens,
+            CacheCreationTokens = m.CacheCreationTokens, CacheReadTokens = m.CacheReadTokens,
+        }).Concat(db.UsageHours.Select(h => new UsageRow
+        {
+            Timestamp = h.HourUtc, First = h.FirstUtc, Last = h.LastUtc, SessionId = h.SessionId,
+            Project = h.Project, Model = h.Model, SourceFolder = h.SourceFolder, Messages = h.Messages,
+            InputTokens = h.InputTokens, OutputTokens = h.OutputTokens,
+            CacheCreationTokens = h.CacheCreationTokens, CacheReadTokens = h.CacheReadTokens,
+        }));
         if (!string.IsNullOrEmpty(folder)) q = q.Where(m => m.SourceFolder == folder);
         if (days is > 0)
         {
@@ -186,10 +225,10 @@ public static class UsageEndpoints
     }
 
     /// <summary>Loads the token totals of a usage query.</summary>
-    private static async Task<Totals> Sum(IQueryable<UsageMessage> q)
+    private static async Task<Totals> Sum(IQueryable<UsageRow> q)
     {
         var t = await q.GroupBy(_ => 1).Select(g => new Totals(
-            g.LongCount(), g.Sum(x => x.InputTokens), g.Sum(x => x.OutputTokens),
+            g.Sum(x => x.Messages), g.Sum(x => x.InputTokens), g.Sum(x => x.OutputTokens),
             g.Sum(x => x.CacheCreationTokens), g.Sum(x => x.CacheReadTokens))).FirstOrDefaultAsync();
         return t ?? new Totals(0, 0, 0, 0, 0);
     }

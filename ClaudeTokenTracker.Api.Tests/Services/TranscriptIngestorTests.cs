@@ -1,4 +1,5 @@
 using ClaudeTokenTracker.Api.Data;
+using ClaudeTokenTracker.Api.Models;
 using ClaudeTokenTracker.Api.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -128,9 +129,29 @@ public sealed class TranscriptIngestorTests : IDisposable
         Assert.Empty(await db.TrackedFiles.ToListAsync());
     }
 
+    [Fact]
+    public async Task Skips_lines_from_hours_already_rolled_up()
+    {
+        await using (var db = Db())
+        {
+            db.UsageHours.Add(new UsageHour { HourUtc = new DateTime(2026, 1, 1, 10, 0, 0) });
+            await db.SaveChangesAsync();
+        }
+        Append(Timed("in", "2026-01-01T10:59:00Z") + Timed("after", "2026-01-01T11:00:00Z"));
+
+        var added = await ingestor.IngestFileAsync(file, folder, default);
+
+        Assert.Equal(1, added);
+        Assert.Equal(["after:r"], await LoadKeys());
+    }
+
     /// <summary>Returns one newline-terminated assistant transcript line for a message id.</summary>
     private static string Assistant(string id) =>
         """{"type":"assistant","requestId":"r","message":{"id":""" + $"\"{id}\"" + ""","usage":{"input_tokens":1}}}""" + "\n";
+
+    /// <summary>Returns one newline-terminated assistant transcript line for a message id and ISO 8601 timestamp.</summary>
+    private static string Timed(string id, string timestamp) =>
+        """{"type":"assistant","requestId":"r","timestamp":""" + $"\"{timestamp}\"" + ""","message":{"id":""" + $"\"{id}\"" + ""","usage":{"input_tokens":1}}}""" + "\n";
 
     /// <summary>Saves text to the end of the transcript file.</summary>
     private void Append(string text) => File.AppendAllText(file, text);

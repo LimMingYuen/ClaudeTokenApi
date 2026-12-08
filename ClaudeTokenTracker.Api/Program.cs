@@ -39,6 +39,7 @@ try
     builder.Services.AddSingleton<TranscriptIngestor>();
     builder.Services.AddSingleton<TranscriptWatcherService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<TranscriptWatcherService>());
+    builder.Services.AddHostedService<RetentionService>();
     builder.Services.ConfigureHttpJsonOptions(o =>
         o.SerializerOptions.Converters.Add(new UtcDateTimeConverter()));
 

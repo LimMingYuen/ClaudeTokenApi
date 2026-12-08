@@ -45,6 +45,8 @@ service. Run it again to update; runtime security patches arrive only that way.
   wildcard). Defaults: `http://localhost:4300` (`ng serve`) and `http://localhost:5181` (the IIS site).
 - `Tracker:DefaultPaths`: default watch folder, only used while the folder list is empty.
 - `Tracker:RescanMinutes` (5): full rescan interval, as a safety net on top of the watcher.
+- `Retention:UsageDays` (0): usage rows older than this many days are rolled up into hourly totals by the daily
+  sweep; 0 keeps every row.
 
 ## Notes
 - It reads only the new bytes of each file, and saves each API response once (keyed on `message.id:requestId`).
@@ -52,8 +54,25 @@ service. Run it again to update; runtime security patches arrive only that way.
 - Files are opened with full sharing because Claude Code may still be writing or deleting them. Only complete lines
   are read; a half-written last line is read on the next change. A file shorter than its stored offset was rewritten
   and is read again from the start (rows still dedupe).
-- `TrackedFiles` is keyed on a SHA-256 of the lower-cased full path because SQL Server limits key size and paths can
-  be long.
+- `UsageMessages` and `TrackedFiles` are clustered on a `bigint` identity `Id`, so new rows append at the end of the
+  table instead of splitting pages, and every other index carries an 8-byte key. `MessageKey` and `PathHash` are unique
+  indexes. `PathHash` is a SHA-256 of the lower-cased full path because SQL Server limits key size and paths can be long.
+- The `LongIdsAndUniqueKeys` migration copies each table into a new one already keyed on `Id`, then renames it. Adding
+  a clustered key to the existing table sorts whole rows; on a machine short of free memory that sort waited over 40 s
+  for its memory grant, past EF's 30 s command timeout, which fails startup. The copy needs no sort.
+- `RetentionService` runs at startup and then daily. It deletes `TrackedFiles` rows whose transcript is gone (Claude
+  Code deletes transcripts after 30 days by default); if the file comes back it is read from the start and its rows
+  dedupe.
+- When `Retention:UsageDays` is above 0 it also rolls usage rows older than that (cut at a whole UTC hour) into
+  `UsageHours`: one row per UTC hour, session, project, model and watch folder, with the row count, token sums and the
+  first and last message times. The insert and the delete run in one serializable transaction.
+- The summary, daily, hourly and breakdown endpoints read `UsageMessages` and `UsageHours` together (`UNION ALL`), so
+  their numbers are the same before and after a roll-up. Only `/usage/recent` lists single messages and sees just the
+  kept rows. Rolled-up hours are placed by their start, so a time zone with a non-whole-hour offset (India, +5:30)
+  shows them up to 30 minutes off, and a `days` window that cuts through a rolled-up hour counts all of it or none.
+- A message is rolled up once its key is gone, so the ingestor and the SQLite import skip lines older than the end of
+  the latest rolled-up hour; otherwise a re-read transcript would count them twice. A watch folder added later with
+  transcripts that old has those lines skipped too.
 - The watcher queues every `*.jsonl` change, waits 500 ms for a burst of writes to settle, then ingests. It also scans
   every folder at startup, every `Tracker:RescanMinutes`, and whenever a `FileSystemWatcher` reports an error (buffer
   overflow). Scans are cheap: unchanged files are skipped by offset.
