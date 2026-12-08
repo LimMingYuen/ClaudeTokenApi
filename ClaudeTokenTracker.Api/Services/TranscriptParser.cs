@@ -22,6 +22,7 @@ public static class TranscriptParser
             if (string.IsNullOrEmpty(id)) return null;
 
             var file = new FileInfo(filePath);
+            var cacheWrite = Num(u, "cache_creation_input_tokens");
             return new UsageMessage
             {
                 MessageKey = Truncate(id + ":" + (Str(root, "requestId") ?? ""), 200)!,
@@ -32,8 +33,13 @@ public static class TranscriptParser
                 Model = Truncate(Str(msg, "model"), 100),
                 InputTokens = Num(u, "input_tokens"),
                 OutputTokens = Num(u, "output_tokens"),
-                CacheCreationTokens = Num(u, "cache_creation_input_tokens"),
+                CacheCreationTokens = cacheWrite,
+                CacheWrite1hTokens = u.TryGetProperty("cache_creation", out var cc) && cc.ValueKind == JsonValueKind.Object
+                    ? Num(cc, "ephemeral_1h_input_tokens") : cacheWrite,
                 CacheReadTokens = Num(u, "cache_read_input_tokens"),
+                WebSearchRequests = u.TryGetProperty("server_tool_use", out var st) && st.ValueKind == JsonValueKind.Object
+                    ? Num(st, "web_search_requests") : 0,
+                IsFast = Str(u, "speed") == "fast",
                 IsSidechain = root.TryGetProperty("isSidechain", out var sc) && sc.ValueKind == JsonValueKind.True,
             };
         }

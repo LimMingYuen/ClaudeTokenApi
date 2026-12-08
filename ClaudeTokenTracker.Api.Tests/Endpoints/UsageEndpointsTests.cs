@@ -73,10 +73,10 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         var summary = await client.GetFromJsonAsync<Summary>("/api/usage/summary");
 
         Assert.NotNull(summary);
-        Assert.Equal(new Totals(1, 1, 10, 100, 1000), summary.Today);
-        Assert.Equal(new Totals(2, 3, 30, 300, 3000), summary.Last7Days);
-        Assert.Equal(new Totals(3, 6, 60, 600, 6000), summary.Last30Days);
-        Assert.Equal(new Totals(4, 10, 100, 1000, 10000), summary.AllTime);
+        Assert.Equal(new Totals(1, 1, 10, 100, 1000, 0.5m), summary.Today);
+        Assert.Equal(new Totals(2, 3, 30, 300, 3000, 1.5m), summary.Last7Days);
+        Assert.Equal(new Totals(3, 6, 60, 600, 6000, 3m), summary.Last30Days);
+        Assert.Equal(new Totals(4, 10, 100, 1000, 10000, 5m), summary.AllTime);
         Assert.Equal(11110, summary.AllTime.Total);
         Assert.Equal(now.AddDays(-100), summary.FirstSeen);
         Assert.Equal(now, summary.LastSeen);
@@ -88,7 +88,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         var summary = await client.GetFromJsonAsync<Summary>("/api/usage/summary");
 
         Assert.NotNull(summary);
-        Assert.Equal(new Totals(0, 0, 0, 0, 0), summary.AllTime);
+        Assert.Equal(new Totals(0, 0, 0, 0, 0, 0), summary.AllTime);
         Assert.Null(summary.FirstSeen);
         Assert.Null(summary.LastSeen);
     }
@@ -100,7 +100,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
 
         var summary = await client.GetFromJsonAsync<Summary>("/api/usage/summary?folder=C:%5Cb");
 
-        Assert.Equal(new Totals(1, 2, 20, 200, 2000), summary?.AllTime);
+        Assert.Equal(new Totals(1, 2, 20, 200, 2000, 1m), summary?.AllTime);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
 
         var utcRow = Assert.Single(utc!);
         Assert.Equal(day, utcRow.Day);
-        Assert.Equal(new Totals(2, 3, 30, 300, 3000), utcRow.Totals);
+        Assert.Equal(new Totals(2, 3, 30, 300, 3000, 1.5m), utcRow.Totals);
         Assert.Equal([(day, 1L), (day.AddDays(1), 2L)], plusTwo!.Select(r => (r.Day, r.Totals.Input)));
     }
 
@@ -135,7 +135,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         var plusTwo = await client.GetFromJsonAsync<List<HourlyRow>>("/api/usage/hourly?days=30&tzOffsetMinutes=120");
 
         Assert.Equal([(day, 9, 3L), (day, 23, 4L)], utc!.Select(r => (r.Day, r.Hour, r.Totals.Input)));
-        Assert.Equal(new Totals(2, 3, 30, 300, 3000), utc![0].Totals);
+        Assert.Equal(new Totals(2, 3, 30, 300, 3000, 1.5m), utc![0].Totals);
         Assert.Equal([(day, 11, 3L), (day.AddDays(1), 1, 4L)], plusTwo!.Select(r => (r.Day, r.Hour, r.Totals.Input)));
     }
 
@@ -152,7 +152,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
 
         Assert.Equal(["sonnet", "opus", "(unknown)"], rows!.Select(r => r.Key));
         var opus = rows![1];
-        Assert.Equal(new Totals(2, 3, 30, 300, 3000), opus.Totals);
+        Assert.Equal(new Totals(2, 3, 30, 300, 3000, 1.5m), opus.Totals);
         Assert.Equal(now.AddHours(-2), opus.First);
         Assert.Equal(now, opus.Last);
     }
@@ -354,7 +354,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         Assert.NotNull(status.LastScanUtc);
     }
 
-    /// <summary>Builds one usage row with <paramref name="n"/> input tokens and 10, 100 and 1000 times that for the other counts.</summary>
+    /// <summary>Builds one usage row with <paramref name="n"/> input tokens, 10, 100 and 1000 times that for the other counts, and a cost of half that in USD.</summary>
     private static UsageMessage Message(string key, DateTime timestamp, long n,
         string? model = null, string? folder = null, string project = "p") => new()
     {
@@ -368,6 +368,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         OutputTokens = 10 * n,
         CacheCreationTokens = 100 * n,
         CacheReadTokens = 1000 * n,
+        CostUsd = 0.5m * n,
     };
 
     /// <summary>Builds a database context on the shared in-memory connection.</summary>

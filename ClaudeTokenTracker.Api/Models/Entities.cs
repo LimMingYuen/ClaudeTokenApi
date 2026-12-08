@@ -19,13 +19,43 @@ public class UsageMessage
     public long InputTokens { get; set; }
     public long OutputTokens { get; set; }
     public long CacheCreationTokens { get; set; }
+
+    /// <summary>Part of <see cref="CacheCreationTokens"/> written with the 1-hour cache duration, the rest being 5-minute writes.</summary>
+    public long CacheWrite1hTokens { get; set; }
+
     public long CacheReadTokens { get; set; }
+    public long WebSearchRequests { get; set; }
+
+    /// <summary>Whether the response was served in fast mode.</summary>
+    public bool IsFast { get; set; }
+
+    /// <summary>List price of the response, in USD, or null for a model without a <see cref="ModelPrice"/>.</summary>
+    public decimal? CostUsd { get; set; }
+
     public bool IsSidechain { get; set; }
 
     /// <summary>Watch folder the row came from, as a normalized full path.</summary>
     [MaxLength(800)] public string? SourceFolder { get; set; }
 
     public DateTime IngestedUtc { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>One row per model and speed, with its list price in USD per million tokens.</summary>
+public class ModelPrice
+{
+    public int Id { get; set; }
+
+    /// <summary>Model ID without a snapshot date, as <c>claude-haiku-4-5</c> for <c>claude-haiku-4-5-20251001</c>.</summary>
+    [MaxLength(100)] public string Model { get; set; } = "";
+
+    /// <summary>Whether the price is for fast mode.</summary>
+    public bool IsFast { get; set; }
+
+    public decimal InputPerMTok { get; set; }
+    public decimal OutputPerMTok { get; set; }
+    public decimal CacheWrite5mPerMTok { get; set; }
+    public decimal CacheWrite1hPerMTok { get; set; }
+    public decimal CacheReadPerMTok { get; set; }
 }
 
 /// <summary>One row per UTC hour, session, project, model and watch folder of usage rolled up from <see cref="UsageMessage"/>.</summary>
@@ -49,6 +79,9 @@ public class UsageHour
     public long OutputTokens { get; set; }
     public long CacheCreationTokens { get; set; }
     public long CacheReadTokens { get; set; }
+
+    /// <summary>List price of the rows, in USD, or null for a model without a <see cref="ModelPrice"/>.</summary>
+    public decimal? CostUsd { get; set; }
 
     /// <summary>Earliest message time in the hour, in UTC.</summary>
     public DateTime FirstUtc { get; set; }

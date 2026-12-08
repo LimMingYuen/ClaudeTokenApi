@@ -61,14 +61,14 @@ public class RetentionService(
             .Select(g => new
             {
                 g.Key, N = g.LongCount(), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
-                W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
+                W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens), C = g.Sum(x => x.CostUsd),
                 First = g.Min(x => x.Timestamp), Last = g.Max(x => x.Timestamp),
             }).ToListAsync(ct);
         db.UsageHours.AddRange(hours.Select(h => new UsageHour
         {
             HourUtc = h.Key.Date.AddHours(h.Key.Hour), SessionId = h.Key.SessionId, Project = h.Key.Project,
             Model = h.Key.Model, SourceFolder = h.Key.SourceFolder, Messages = h.N, InputTokens = h.I,
-            OutputTokens = h.O, CacheCreationTokens = h.W, CacheReadTokens = h.R, FirstUtc = h.First, LastUtc = h.Last,
+            OutputTokens = h.O, CacheCreationTokens = h.W, CacheReadTokens = h.R, CostUsd = h.C, FirstUtc = h.First, LastUtc = h.Last,
         }));
         await db.SaveChangesAsync(ct);
         var deleted = await db.UsageMessages.Where(m => m.Timestamp < cutoff).ExecuteDeleteAsync(ct);

@@ -75,6 +75,7 @@ public sealed class RetentionServiceTests : IDisposable
         Assert.Equal(
             [(hour, "haiku", 1L, 1L), (hour, "opus", 2L, 2L), (hour.AddHours(1), "opus", 1L, 1L)],
             hours.Select(h => (h.HourUtc, h.Model!, h.Messages, h.InputTokens)));
+        Assert.Equal(1.5m, hours[1].CostUsd);
         Assert.Equal(hour.AddMinutes(5), hours[1].FirstUtc);
         Assert.Equal(hour.AddMinutes(50), hours[1].LastUtc);
     }
@@ -100,14 +101,14 @@ public sealed class RetentionServiceTests : IDisposable
             .Build(),
         NullLogger<RetentionService>.Instance);
 
-    /// <summary>Saves one usage row of one input token per key, timestamp and model.</summary>
+    /// <summary>Saves one usage row of one input token costing 0.75 USD per key, timestamp and model.</summary>
     private async Task SaveMessages(params (string Key, DateTime Timestamp, string Model)[] rows)
     {
         await using var db = Db();
         db.UsageMessages.AddRange(rows.Select(r => new UsageMessage
         {
             MessageKey = r.Key, Timestamp = r.Timestamp, Model = r.Model, SessionId = "s", Project = "p",
-            InputTokens = 1,
+            InputTokens = 1, CostUsd = 0.75m,
         }));
         await db.SaveChangesAsync();
     }

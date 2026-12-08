@@ -73,6 +73,18 @@ service. Run it again to update; runtime security patches arrive only that way.
 - A message is rolled up once its key is gone, so the ingestor and the SQLite import skip lines older than the end of
   the latest rolled-up hour; otherwise a re-read transcript would count them twice. A watch folder added later with
   transcripts that old has those lines skipped too.
+- Each usage row stores its list price in USD (`CostUsd`), worked out once at ingest by `PriceList` from the
+  `ModelPrices` table (per million tokens, one row per model and standard or fast speed, seeded by the `AddUsageCost`
+  migration from the Anthropic API list prices). 5-minute cache writes cost 1.25× input and 1-hour writes 2× input,
+  using the `cache_creation` split in the transcript; a line without that split, and every row imported from SQLite,
+  counts all cache writes as 1-hour (Claude Code's duration). Web searches add $0.01 each. A dated model ID such as
+  `claude-haiku-4-5-20251001` takes the price of `claude-haiku-4-5`; a model with no row (`<synthetic>`, a new model)
+  gets a null cost and adds nothing to the totals until a price row is added.
+- Prices are fixed on each row, so a changed or added `ModelPrices` row affects new rows only. `UsageHours` keeps the sum
+  of its rows' costs. The `AddUsageCost` migration priced the rows that existed before it at standard speed with all
+  cache writes as 1-hour, since those rows have no duration split.
+- The cost is the API list price. On a Pro or Max subscription it is what the same usage would cost on the API, not
+  the bill. Haiku 5.5's higher rate for prompts over 100K tokens is not applied.
 - The watcher queues every `*.jsonl` change, waits 500 ms for a burst of writes to settle, then ingests. It also scans
   every folder at startup, every `Tracker:RescanMinutes`, and whenever a `FileSystemWatcher` reports an error (buffer
   overflow). Scans are cheap: unchanged files are skipped by offset.

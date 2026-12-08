@@ -40,6 +40,7 @@ public static class SqliteImporter
                     InputTokens = r.GetInt64(6),
                     OutputTokens = r.GetInt64(7),
                     CacheCreationTokens = r.GetInt64(8),
+                    CacheWrite1hTokens = r.GetInt64(8),
                     CacheReadTokens = r.GetInt64(9),
                     IsSidechain = r.GetInt64(10) == 1,
                     SourceFolder = sourceFolder,
@@ -49,12 +50,14 @@ public static class SqliteImporter
 
         int added = 0;
         var rolledUpUntil = await RetentionService.LoadRolledUpUntilAsync(db, default);
+        var prices = await PriceList.LoadAsync(db, default);
         foreach (var chunk in rows.Chunk(500))
         {
             var keys = chunk.Select(x => x.MessageKey).ToList();
             var existing = (await db.UsageMessages.Where(m => keys.Contains(m.MessageKey))
                 .Select(m => m.MessageKey).ToListAsync()).ToHashSet();
             var fresh = chunk.Where(x => !existing.Contains(x.MessageKey) && x.Timestamp >= rolledUpUntil).ToList();
+            foreach (var m in fresh) m.CostUsd = prices.Cost(m);
             db.UsageMessages.AddRange(fresh);
             added += fresh.Count;
             await db.SaveChangesAsync();
