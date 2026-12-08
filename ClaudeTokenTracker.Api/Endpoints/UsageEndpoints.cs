@@ -5,8 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ClaudeTokenTracker.Api.Endpoints;
 
-/// <summary>One set of token totals as sent to the GUI.</summary>
-public record Totals(long Messages, long Input, long Output, long CacheWrite, long CacheRead)
+/// <summary>One set of token totals and their list price in USD as sent to the GUI.</summary>
+public record Totals(long Messages, long Input, long Output, long CacheWrite, long CacheRead, decimal Cost)
 {
     public long Total => Input + Output + CacheWrite + CacheRead;
 }
@@ -46,6 +46,9 @@ public class UsageRow
     public long OutputTokens { get; init; }
     public long CacheCreationTokens { get; init; }
     public long CacheReadTokens { get; init; }
+
+    /// <summary>List price, in USD, or null for a model without a price.</summary>
+    public decimal? CostUsd { get; init; }
 }
 
 /// <summary>One watch folder change as received from the GUI.</summary>
@@ -77,30 +80,30 @@ public static class UsageEndpoints
         {
             var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
             var rows = await Filter(db, folder, days ?? 30)
-                .Select(m => new { Day = m.Timestamp.AddMinutes(offset).Date, m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
+                .Select(m => new { Day = m.Timestamp.AddMinutes(offset).Date, m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens, m.CostUsd })
                 .GroupBy(m => m.Day)
                 .Select(g => new
                 {
                     g.Key, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
-                    W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
+                    W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens), C = g.Sum(x => x.CostUsd) ?? 0,
                 })
                 .OrderBy(g => g.Key).ToListAsync();
-            return rows.Select(g => new DailyRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R)));
+            return rows.Select(g => new DailyRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R, g.C)));
         });
 
         api.MapGet("/usage/hourly", async (UsageDbContext db, int? days, string? folder, int? tzOffsetMinutes) =>
         {
             var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
             var rows = await Filter(db, folder, days ?? 30)
-                .Select(m => new { Local = m.Timestamp.AddMinutes(offset), m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens })
+                .Select(m => new { Local = m.Timestamp.AddMinutes(offset), m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens, m.CostUsd })
                 .GroupBy(m => new { m.Local.Date, m.Local.Hour })
                 .Select(g => new
                 {
                     g.Key.Date, g.Key.Hour, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
-                    W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
+                    W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens), C = g.Sum(x => x.CostUsd) ?? 0,
                 })
                 .OrderBy(g => g.Date).ThenBy(g => g.Hour).ToListAsync();
-            return rows.Select(g => new HourlyRow(g.Date, g.Hour, new Totals(g.N, g.I, g.O, g.W, g.R)));
+            return rows.Select(g => new HourlyRow(g.Date, g.Hour, new Totals(g.N, g.I, g.O, g.W, g.R, g.C)));
         });
 
         api.MapGet("/usage/breakdown", async (UsageDbContext db, string? by, int? days, string? folder) =>
@@ -116,10 +119,10 @@ public static class UsageEndpoints
             var rows = await grouped.Select(g => new
             {
                 g.Key, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
-                W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens),
+                W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens), C = g.Sum(x => x.CostUsd) ?? 0,
                 First = g.Min(x => x.First), Last = g.Max(x => x.Last),
             }).ToListAsync();
-            return rows.Select(g => new BreakdownRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R), g.First, g.Last))
+            return rows.Select(g => new BreakdownRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R, g.C), g.First, g.Last))
                 .OrderByDescending(r => r.Totals.Total);
         });
 
@@ -207,13 +210,13 @@ public static class UsageEndpoints
             Timestamp = m.Timestamp, First = m.Timestamp, Last = m.Timestamp, SessionId = m.SessionId,
             Project = m.Project, Model = m.Model, SourceFolder = m.SourceFolder, Messages = 1,
             InputTokens = m.InputTokens, OutputTokens = m.OutputTokens,
-            CacheCreationTokens = m.CacheCreationTokens, CacheReadTokens = m.CacheReadTokens,
+            CacheCreationTokens = m.CacheCreationTokens, CacheReadTokens = m.CacheReadTokens, CostUsd = m.CostUsd,
         }).Concat(db.UsageHours.Select(h => new UsageRow
         {
             Timestamp = h.HourUtc, First = h.FirstUtc, Last = h.LastUtc, SessionId = h.SessionId,
             Project = h.Project, Model = h.Model, SourceFolder = h.SourceFolder, Messages = h.Messages,
             InputTokens = h.InputTokens, OutputTokens = h.OutputTokens,
-            CacheCreationTokens = h.CacheCreationTokens, CacheReadTokens = h.CacheReadTokens,
+            CacheCreationTokens = h.CacheCreationTokens, CacheReadTokens = h.CacheReadTokens, CostUsd = h.CostUsd,
         }));
         if (!string.IsNullOrEmpty(folder)) q = q.Where(m => m.SourceFolder == folder);
         if (days is > 0)
@@ -229,7 +232,7 @@ public static class UsageEndpoints
     {
         var t = await q.GroupBy(_ => 1).Select(g => new Totals(
             g.Sum(x => x.Messages), g.Sum(x => x.InputTokens), g.Sum(x => x.OutputTokens),
-            g.Sum(x => x.CacheCreationTokens), g.Sum(x => x.CacheReadTokens))).FirstOrDefaultAsync();
-        return t ?? new Totals(0, 0, 0, 0, 0);
+            g.Sum(x => x.CacheCreationTokens), g.Sum(x => x.CacheReadTokens), g.Sum(x => x.CostUsd) ?? 0)).FirstOrDefaultAsync();
+        return t ?? new Totals(0, 0, 0, 0, 0, 0);
     }
 }

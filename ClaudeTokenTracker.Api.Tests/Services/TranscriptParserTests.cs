@@ -35,6 +35,33 @@ public class TranscriptParserTests
     }
 
     [Fact]
+    public void Reads_the_cache_write_duration_web_searches_and_speed()
+    {
+        var msg = TranscriptParser.Parse(Bytes("""
+            {"type":"assistant","message":{"id":"m","model":"claude-opus-5-5","usage":{"cache_creation_input_tokens":30,
+             "cache_creation":{"ephemeral_5m_input_tokens":10,"ephemeral_1h_input_tokens":20},
+             "server_tool_use":{"web_search_requests":3},"speed":"fast"}}}
+            """), ProjectFile);
+
+        Assert.NotNull(msg);
+        Assert.Equal(30, msg.CacheCreationTokens);
+        Assert.Equal(20, msg.CacheWrite1hTokens);
+        Assert.Equal(3, msg.WebSearchRequests);
+        Assert.True(msg.IsFast);
+    }
+
+    [Fact]
+    public void Counts_every_cache_write_as_1_hour_when_the_split_is_missing()
+    {
+        var msg = TranscriptParser.Parse(
+            Bytes("""{"type":"assistant","message":{"id":"m","usage":{"cache_creation_input_tokens":30,"speed":"standard"}}}"""),
+            ProjectFile);
+
+        Assert.Equal(30, msg?.CacheWrite1hTokens);
+        Assert.False(msg?.IsFast);
+    }
+
+    [Fact]
     public void Falls_back_to_file_name_and_zero_tokens_when_fields_are_missing()
     {
         var msg = TranscriptParser.Parse(

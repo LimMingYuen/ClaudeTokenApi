@@ -54,6 +54,17 @@ public sealed class TranscriptIngestorTests : IDisposable
     }
 
     [Fact]
+    public async Task Stores_the_list_price_of_each_row()
+    {
+        Append("""{"type":"assistant","requestId":"r","message":{"id":"a","model":"claude-opus-5-5","usage":{"output_tokens":1000000}}}""" + "\n");
+
+        await ingestor.IngestFileAsync(file, folder, default);
+
+        await using var db = Db();
+        Assert.Equal(20m, (await db.UsageMessages.SingleAsync()).CostUsd);
+    }
+
+    [Fact]
     public async Task Reads_only_lines_added_since_the_last_call()
     {
         Append(Assistant("a"));

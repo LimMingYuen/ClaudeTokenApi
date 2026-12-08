@@ -61,11 +61,13 @@ public class TranscriptIngestor(IServiceScopeFactory scopes, ILogger<TranscriptI
 
         int added = 0;
         var rolledUpUntil = await RetentionService.LoadRolledUpUntilAsync(db, ct);
+        var prices = await PriceList.LoadAsync(db, ct);
         foreach (var chunk in parsed.Keys.Chunk(500))
         {
             var existing = await db.UsageMessages.Where(m => chunk.Contains(m.MessageKey))
                 .Select(m => m.MessageKey).ToListAsync(ct);
             var fresh = chunk.Except(existing).Select(k => parsed[k]).Where(m => m.Timestamp >= rolledUpUntil).ToList();
+            foreach (var m in fresh) m.CostUsd = prices.Cost(m);
             db.UsageMessages.AddRange(fresh);
             added += fresh.Count;
         }

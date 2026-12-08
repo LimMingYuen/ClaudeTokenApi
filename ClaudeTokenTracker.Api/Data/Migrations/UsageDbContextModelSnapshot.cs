@@ -22,6 +22,261 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("ClaudeTokenTracker.Api.Models.ModelPrice", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("CacheReadPerMTok")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
+
+                    b.Property<decimal>("CacheWrite1hPerMTok")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
+
+                    b.Property<decimal>("CacheWrite5mPerMTok")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
+
+                    b.Property<decimal>("InputPerMTok")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
+
+                    b.Property<bool>("IsFast")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("OutputPerMTok")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Model", "IsFast")
+                        .IsUnique();
+
+                    b.ToTable("ModelPrices");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CacheReadPerMTok = 0.20m,
+                            CacheWrite1hPerMTok = 16m,
+                            CacheWrite5mPerMTok = 10.00m,
+                            InputPerMTok = 8m,
+                            IsFast = false,
+                            Model = "claude-fable-5-2",
+                            OutputPerMTok = 40m
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CacheReadPerMTok = 0.20m,
+                            CacheWrite1hPerMTok = 16m,
+                            CacheWrite5mPerMTok = 10.00m,
+                            InputPerMTok = 8m,
+                            IsFast = false,
+                            Model = "claude-mythos-5-2",
+                            OutputPerMTok = 40m
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CacheReadPerMTok = 0.25m,
+                            CacheWrite1hPerMTok = 20m,
+                            CacheWrite5mPerMTok = 12.50m,
+                            InputPerMTok = 10m,
+                            IsFast = false,
+                            Model = "claude-fable-5-1",
+                            OutputPerMTok = 50m
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CacheReadPerMTok = 0.25m,
+                            CacheWrite1hPerMTok = 20m,
+                            CacheWrite5mPerMTok = 12.50m,
+                            InputPerMTok = 10m,
+                            IsFast = false,
+                            Model = "claude-mythos-5-1",
+                            OutputPerMTok = 50m
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CacheReadPerMTok = 1.00m,
+                            CacheWrite1hPerMTok = 20m,
+                            CacheWrite5mPerMTok = 12.50m,
+                            InputPerMTok = 10m,
+                            IsFast = false,
+                            Model = "claude-fable-5",
+                            OutputPerMTok = 50m
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CacheReadPerMTok = 0.20m,
+                            CacheWrite1hPerMTok = 8m,
+                            CacheWrite5mPerMTok = 5.00m,
+                            InputPerMTok = 4m,
+                            IsFast = false,
+                            Model = "claude-opus-5-5",
+                            OutputPerMTok = 20m
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CacheReadPerMTok = 0.50m,
+                            CacheWrite1hPerMTok = 10m,
+                            CacheWrite5mPerMTok = 6.25m,
+                            InputPerMTok = 5m,
+                            IsFast = false,
+                            Model = "claude-opus-5",
+                            OutputPerMTok = 25m
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CacheReadPerMTok = 0.50m,
+                            CacheWrite1hPerMTok = 10m,
+                            CacheWrite5mPerMTok = 6.25m,
+                            InputPerMTok = 5m,
+                            IsFast = false,
+                            Model = "claude-opus-4-8",
+                            OutputPerMTok = 25m
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CacheReadPerMTok = 0.50m,
+                            CacheWrite1hPerMTok = 10m,
+                            CacheWrite5mPerMTok = 6.25m,
+                            InputPerMTok = 5m,
+                            IsFast = false,
+                            Model = "claude-opus-4-7",
+                            OutputPerMTok = 25m
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CacheReadPerMTok = 0.50m,
+                            CacheWrite1hPerMTok = 10m,
+                            CacheWrite5mPerMTok = 6.25m,
+                            InputPerMTok = 5m,
+                            IsFast = false,
+                            Model = "claude-opus-4-6",
+                            OutputPerMTok = 25m
+                        },
+                        new
+                        {
+                            Id = 11,
+                            CacheReadPerMTok = 0.10m,
+                            CacheWrite1hPerMTok = 4m,
+                            CacheWrite5mPerMTok = 2.50m,
+                            InputPerMTok = 2m,
+                            IsFast = false,
+                            Model = "claude-sonnet-5-5",
+                            OutputPerMTok = 10m
+                        },
+                        new
+                        {
+                            Id = 12,
+                            CacheReadPerMTok = 0.20m,
+                            CacheWrite1hPerMTok = 4m,
+                            CacheWrite5mPerMTok = 2.50m,
+                            InputPerMTok = 2m,
+                            IsFast = false,
+                            Model = "claude-sonnet-5",
+                            OutputPerMTok = 10m
+                        },
+                        new
+                        {
+                            Id = 13,
+                            CacheReadPerMTok = 0.30m,
+                            CacheWrite1hPerMTok = 6m,
+                            CacheWrite5mPerMTok = 3.75m,
+                            InputPerMTok = 3m,
+                            IsFast = false,
+                            Model = "claude-sonnet-4-6",
+                            OutputPerMTok = 15m
+                        },
+                        new
+                        {
+                            Id = 14,
+                            CacheReadPerMTok = 0.01m,
+                            CacheWrite1hPerMTok = 0.20m,
+                            CacheWrite5mPerMTok = 0.1250m,
+                            InputPerMTok = 0.10m,
+                            IsFast = false,
+                            Model = "claude-haiku-5-5",
+                            OutputPerMTok = 0.50m
+                        },
+                        new
+                        {
+                            Id = 15,
+                            CacheReadPerMTok = 0.10m,
+                            CacheWrite1hPerMTok = 2m,
+                            CacheWrite5mPerMTok = 1.25m,
+                            InputPerMTok = 1m,
+                            IsFast = false,
+                            Model = "claude-haiku-4-5",
+                            OutputPerMTok = 5m
+                        },
+                        new
+                        {
+                            Id = 16,
+                            CacheReadPerMTok = 0.40m,
+                            CacheWrite1hPerMTok = 16m,
+                            CacheWrite5mPerMTok = 10.00m,
+                            InputPerMTok = 8m,
+                            IsFast = true,
+                            Model = "claude-opus-5-5",
+                            OutputPerMTok = 40m
+                        },
+                        new
+                        {
+                            Id = 17,
+                            CacheReadPerMTok = 0.40m,
+                            CacheWrite1hPerMTok = 32m,
+                            CacheWrite5mPerMTok = 20.00m,
+                            InputPerMTok = 16m,
+                            IsFast = true,
+                            Model = "claude-fable-5-2",
+                            OutputPerMTok = 80m
+                        },
+                        new
+                        {
+                            Id = 18,
+                            CacheReadPerMTok = 0.40m,
+                            CacheWrite1hPerMTok = 32m,
+                            CacheWrite5mPerMTok = 20.00m,
+                            InputPerMTok = 16m,
+                            IsFast = true,
+                            Model = "claude-mythos-5-2",
+                            OutputPerMTok = 80m
+                        },
+                        new
+                        {
+                            Id = 19,
+                            CacheReadPerMTok = 1.00m,
+                            CacheWrite1hPerMTok = 20m,
+                            CacheWrite5mPerMTok = 12.50m,
+                            InputPerMTok = 10m,
+                            IsFast = true,
+                            Model = "claude-opus-5",
+                            OutputPerMTok = 50m
+                        });
+                });
+
             modelBuilder.Entity("ClaudeTokenTracker.Api.Models.TrackedFile", b =>
                 {
                     b.Property<long>("Id")
@@ -66,6 +321,10 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
 
                     b.Property<long>("CacheReadTokens")
                         .HasColumnType("bigint");
+
+                    b.Property<decimal?>("CostUsd")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
 
                     b.Property<DateTime>("FirstUtc")
                         .HasColumnType("datetime2");
@@ -124,6 +383,13 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
                     b.Property<long>("CacheReadTokens")
                         .HasColumnType("bigint");
 
+                    b.Property<long>("CacheWrite1hTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal?>("CostUsd")
+                        .HasPrecision(19, 9)
+                        .HasColumnType("decimal(19,9)");
+
                     b.Property<string>("Cwd")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -133,6 +399,9 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
 
                     b.Property<long>("InputTokens")
                         .HasColumnType("bigint");
+
+                    b.Property<bool>("IsFast")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsSidechain")
                         .HasColumnType("bit");
@@ -165,6 +434,9 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
 
                     b.Property<DateTime>("Timestamp")
                         .HasColumnType("datetime2");
+
+                    b.Property<long>("WebSearchRequests")
+                        .HasColumnType("bigint");
 
                     b.HasKey("Id");
 
