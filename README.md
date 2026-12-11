@@ -11,11 +11,11 @@ API only: the website is the separate `ClaudeTokenTracker-Frontend` project.
 
 ## Run (development)
 ```powershell
-cd ClaudeTokenTracker.Api; dotnet run --no-launch-profile     # API + watcher on http://localhost:5180
+cd ClaudeTokenTracker.Api; dotnet run --no-launch-profile --environment Development   # API + watcher on http://localhost:5180
 ```
-The OpenAPI document (`/openapi/v1.json`) and the Scalar API reference (`/scalar`) are mapped only in the Development
-environment: run `dotnet run` with the `http` launch profile, which also opens `/scalar` in the browser, or set
-`ASPNETCORE_ENVIRONMENT=Development`.
+Without `--environment Development` the app runs as Production and loads `appsettings.Production.json`, so it would
+take the service's port. The OpenAPI document (`/openapi/v1.json`) and the Scalar API reference (`/scalar`) are mapped
+only in the Development environment; `dotnet run` with the `http` launch profile also opens `/scalar` in the browser.
 
 ## Test
 ```powershell
@@ -40,6 +40,8 @@ installed one) to `C:\Services\ClaudeTokenTracker`, grants the service account d
 service. Run it again to update; runtime security patches arrive only that way.
 
 ## Configuration (`appsettings.json`)
+`appsettings.Production.json` overrides it for the Windows Service (Production environment): port 8888, the IIS and
+production UI origins, and a 1-minute rescan.
 - `Urls`: where the API listens (`http://localhost:5180`).
 - `Cors:AllowedOrigins`: every origin the UI is served from. Must not be empty (SignalR sends credentials, so no
   wildcard). Defaults: `http://localhost:4300` (`ng serve`) and `http://localhost:5181` (the IIS site).

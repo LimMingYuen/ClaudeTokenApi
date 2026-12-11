@@ -17,11 +17,18 @@ public record Summary(Totals AllTime, Totals Today, Totals Last7Days, Totals Las
 /// <summary>One day of token totals as sent to the GUI.</summary>
 public record DailyRow(DateTime Day, Totals Totals);
 
+/// <summary>One day of one model's token totals as sent to the GUI.</summary>
+public record DailyModelRow(DateTime Day, string Model, Totals Totals);
+
 /// <summary>One local hour of token totals as sent to the GUI.</summary>
 public record HourlyRow(DateTime Day, int Hour, Totals Totals);
 
 /// <summary>One breakdown group as sent to the GUI.</summary>
-public record BreakdownRow(string Key, Totals Totals, DateTime First, DateTime Last);
+public record BreakdownRow(string Key, Totals Totals, DateTime First, DateTime Last)
+{
+    /// <summary>Standard-speed price of the model, set only when grouped by model.</summary>
+    public ModelPrice? Price { get; init; }
+}
 
 /// <summary>The row shape that the usage queries read from both usage rows and hourly totals.</summary>
 public class UsageRow
@@ -91,6 +98,21 @@ public static class UsageEndpoints
             return rows.Select(g => new DailyRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R, g.C)));
         });
 
+        api.MapGet("/usage/daily/models", async (UsageDbContext db, int? days, string? folder, int? tzOffsetMinutes) =>
+        {
+            var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
+            var rows = await Filter(db, folder, days ?? 30)
+                .Select(m => new { Day = m.Timestamp.AddMinutes(offset).Date, Model = m.Model ?? "(unknown)", m.Messages, m.InputTokens, m.OutputTokens, m.CacheCreationTokens, m.CacheReadTokens, m.CostUsd })
+                .GroupBy(m => new { m.Day, m.Model })
+                .Select(g => new
+                {
+                    g.Key.Day, g.Key.Model, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
+                    W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens), C = g.Sum(x => x.CostUsd) ?? 0,
+                })
+                .OrderBy(g => g.Day).ThenBy(g => g.Model).ToListAsync();
+            return rows.Select(g => new DailyModelRow(g.Day, g.Model, new Totals(g.N, g.I, g.O, g.W, g.R, g.C)));
+        });
+
         api.MapGet("/usage/hourly", async (UsageDbContext db, int? days, string? folder, int? tzOffsetMinutes) =>
         {
             var offset = tzOffsetMinutes ?? (int)TimeZoneInfo.Local.GetUtcOffset(DateTime.UtcNow).TotalMinutes;
@@ -106,10 +128,11 @@ public static class UsageEndpoints
             return rows.Select(g => new HourlyRow(g.Date, g.Hour, new Totals(g.N, g.I, g.O, g.W, g.R, g.C)));
         });
 
-        api.MapGet("/usage/breakdown", async (UsageDbContext db, string? by, int? days, string? folder) =>
+        api.MapGet("/usage/breakdown", async (UsageDbContext db, string? by, int? days, string? folder, CancellationToken ct) =>
         {
             var q = Filter(db, folder, days);
-            var grouped = (by ?? "project").ToLowerInvariant() switch
+            by = (by ?? "project").ToLowerInvariant();
+            var grouped = by switch
             {
                 "model" => q.GroupBy(m => m.Model ?? "(unknown)"),
                 "session" => q.GroupBy(m => m.SessionId),
@@ -121,8 +144,12 @@ public static class UsageEndpoints
                 g.Key, N = g.Sum(x => x.Messages), I = g.Sum(x => x.InputTokens), O = g.Sum(x => x.OutputTokens),
                 W = g.Sum(x => x.CacheCreationTokens), R = g.Sum(x => x.CacheReadTokens), C = g.Sum(x => x.CostUsd) ?? 0,
                 First = g.Min(x => x.First), Last = g.Max(x => x.Last),
-            }).ToListAsync();
-            return rows.Select(g => new BreakdownRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R, g.C), g.First, g.Last))
+            }).ToListAsync(ct);
+            var prices = by == "model" ? await PriceList.LoadAsync(db, ct) : null;
+            return rows.Select(g => new BreakdownRow(g.Key, new Totals(g.N, g.I, g.O, g.W, g.R, g.C), g.First, g.Last)
+                {
+                    Price = prices?.Find(g.Key, isFast: false),
+                })
                 .OrderByDescending(r => r.Totals.Total);
         });
 
