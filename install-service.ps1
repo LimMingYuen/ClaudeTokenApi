@@ -1,4 +1,4 @@
-# Publishes the API and installs/updates the ClaudeTokenTracker Windows Service (API only, http://localhost:5180).
+# Publishes the API and installs/updates the ClaudeTokenTracker Windows Service (API only, http://localhost:8888).
 # The website is separate: see ..\ClaudeTokenTracker-Frontend.
 # Run from an elevated (Administrator) PowerShell:  .\install-service.ps1
 #Requires -RunAsAdministrator
@@ -28,4 +28,4 @@ if (-not (Get-Service $name -ErrorAction SilentlyContinue)) {
     sc.exe failure $name reset= 86400 actions= restart/5000/restart/5000/restart/60000 | Out-Null
 }
 Start-Service $name
-Write-Host 'Done. API on http://localhost:5180 (try /api/status)'
+Write-Host 'Done. API on http://localhost:8888 (try /api/status)'

@@ -122,6 +122,25 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Daily_models_groups_by_local_day_and_model()
+    {
+        var day = now.Date.AddDays(-2);
+        await SaveAsync(
+            Message("a", day.AddHours(1), 1, model: "opus"),
+            Message("b", day.AddHours(2), 2, model: "opus"),
+            Message("c", day.AddHours(3), 4, model: "haiku"),
+            Message("d", day.AddHours(23), 8),
+            Message("old", now.AddDays(-40), 16, model: "opus"));
+
+        var rows = await client.GetFromJsonAsync<List<DailyModelRow>>("/api/usage/daily/models?days=30&tzOffsetMinutes=120");
+
+        Assert.Equal(
+            [(day, "haiku", 4L), (day, "opus", 3L), (day.AddDays(1), "(unknown)", 8L)],
+            rows!.Select(r => (r.Day, r.Model, r.Totals.Input)));
+        Assert.Equal(new Totals(2, 3, 30, 300, 3000, 1.5m), rows![1].Totals);
+    }
+
+    [Fact]
     public async Task Hourly_groups_by_local_day_and_hour_using_the_time_zone_offset()
     {
         var day = now.Date.AddDays(-2);
@@ -155,6 +174,24 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         Assert.Equal(new Totals(2, 3, 30, 300, 3000, 1.5m), opus.Totals);
         Assert.Equal(now.AddHours(-2), opus.First);
         Assert.Equal(now, opus.Last);
+    }
+
+    [Fact]
+    public async Task Breakdown_by_model_sends_the_standard_price_of_each_priced_model()
+    {
+        await SaveAsync(
+            Message("1", now, 2, model: "claude-opus-5-5-20260401"),
+            Message("2", now, 1, model: "opus"),
+            Message("3", now, 3, project: "p2"));
+
+        var byModel = await client.GetFromJsonAsync<List<BreakdownRow>>("/api/usage/breakdown?by=model");
+        var byProject = await client.GetFromJsonAsync<List<BreakdownRow>>("/api/usage/breakdown");
+
+        Assert.Equal(["(unknown)", "claude-opus-5-5-20260401", "opus"], byModel!.Select(r => r.Key));
+        Assert.Equal([null, (4m, 20m, 5m, 8m, 0.2m), null], byModel!.Select(r => r.Price is { } p
+            ? (p.InputPerMTok, p.OutputPerMTok, p.CacheWrite5mPerMTok, p.CacheWrite1hPerMTok, p.CacheReadPerMTok)
+            : ((decimal, decimal, decimal, decimal, decimal)?)null));
+        Assert.All(byProject!, r => Assert.Null(r.Price));
     }
 
     [Fact]
@@ -194,6 +231,7 @@ public sealed class UsageEndpointsTests : IAsyncLifetime
         [
             "/api/usage/summary", "/api/usage/summary?folder=C:%5Ca",
             "/api/usage/daily?days=90&tzOffsetMinutes=0", "/api/usage/daily?days=90&tzOffsetMinutes=480",
+            "/api/usage/daily/models?days=90&tzOffsetMinutes=0",
             "/api/usage/hourly?days=90&tzOffsetMinutes=-300",
             "/api/usage/breakdown?by=project", "/api/usage/breakdown?by=model",
             "/api/usage/breakdown?by=session", "/api/usage/breakdown?by=folder&days=90",

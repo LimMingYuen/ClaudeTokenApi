@@ -18,10 +18,14 @@ public partial class PriceList(IEnumerable<ModelPrice> prices)
     public static async Task<PriceList> LoadAsync(UsageDbContext db, CancellationToken ct) =>
         new(await db.ModelPrices.AsNoTracking().ToListAsync(ct));
 
+    /// <summary>Returns the price of one model ID and speed, or null for a model and speed without a price.</summary>
+    public ModelPrice? Find(string? model, bool isFast) =>
+        model is not null && _prices.TryGetValue((DatedSuffix().Replace(model, ""), isFast), out var p) ? p : null;
+
     /// <summary>Returns the list price of one usage row, in USD, or null for a model and speed without a price.</summary>
     public decimal? Cost(UsageMessage m)
     {
-        if (m.Model is null || !_prices.TryGetValue((DatedSuffix().Replace(m.Model, ""), m.IsFast), out var p)) return null;
+        if (Find(m.Model, m.IsFast) is not { } p) return null;
         var tokens = m.InputTokens * p.InputPerMTok + m.OutputTokens * p.OutputPerMTok
             + (m.CacheCreationTokens - m.CacheWrite1hTokens) * p.CacheWrite5mPerMTok
             + m.CacheWrite1hTokens * p.CacheWrite1hPerMTok + m.CacheReadTokens * p.CacheReadPerMTok;

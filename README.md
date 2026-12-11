@@ -11,11 +11,11 @@ API only: the website is the separate `ClaudeTokenTracker-Frontend` project.
 
 ## Run (development)
 ```powershell
-cd ClaudeTokenTracker.Api; dotnet run --no-launch-profile     # API + watcher on http://localhost:5180
+cd ClaudeTokenTracker.Api; dotnet run --no-launch-profile --environment Development   # API + watcher on http://localhost:5180
 ```
-The OpenAPI document (`/openapi/v1.json`) and the Scalar API reference (`/scalar`) are mapped only in the Development
-environment: run `dotnet run` with the `http` launch profile, which also opens `/scalar` in the browser, or set
-`ASPNETCORE_ENVIRONMENT=Development`.
+Without `--environment Development` the app runs as Production and loads `appsettings.Production.json`, so it would
+take the service's port. The OpenAPI document (`/openapi/v1.json`) and the Scalar API reference (`/scalar`) are mapped
+only in the Development environment; `dotnet run` with the `http` launch profile also opens `/scalar` in the browser.
 
 ## Test
 ```powershell
@@ -40,6 +40,8 @@ installed one) to `C:\Services\ClaudeTokenTracker`, grants the service account d
 service. Run it again to update; runtime security patches arrive only that way.
 
 ## Configuration (`appsettings.json`)
+`appsettings.Production.json` overrides it for the Windows Service (Production environment): port 8888, the IIS and
+production UI origins, and a 1-minute rescan.
 - `Urls`: where the API listens (`http://localhost:5180`).
 - `Cors:AllowedOrigins`: every origin the UI is served from. Must not be empty (SignalR sends credentials, so no
   wildcard). Defaults: `http://localhost:4300` (`ng serve`) and `http://localhost:5181` (the IIS site).
@@ -99,5 +101,8 @@ service. Run it again to update; runtime security patches arrive only that way.
   chart groups by the browser's local day using its `tzOffsetMinutes`.
 - As a Windows Service the working directory is System32, so the content root (appsettings) is set to the exe
   folder. Log files go to `Serilog:WriteTo` → `C:/ApplicationLog/ClaudeTokenTrackerLog/tracker-<date>.log`. A bootstrap console logger catches startup failures before Serilog's configured logger takes over.
+- `System.Text.Json` is referenced directly at 11.0.1 only to lift the 11.0.0 that Serilog.AspNetCore pulls in through
+  `Microsoft.Extensions.DependencyModel` (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), which fails CI's vulnerable
+  package check. Drop the reference once Serilog depends on a fixed version.
 - Schema changes: `dotnet ef migrations add <Name> -o Data/Migrations`; they're applied automatically at startup.
 - One-off import from the old SQLite store: `dotnet run -- --import-sqlite <path to usage.db> <watch folder>`.
