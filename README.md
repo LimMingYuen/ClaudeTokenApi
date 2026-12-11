@@ -101,5 +101,8 @@ production UI origins, and a 1-minute rescan.
   chart groups by the browser's local day using its `tzOffsetMinutes`.
 - As a Windows Service the working directory is System32, so the content root (appsettings) is set to the exe
   folder. Log files go to `Serilog:WriteTo` → `C:/ApplicationLog/ClaudeTokenTrackerLog/tracker-<date>.log`. A bootstrap console logger catches startup failures before Serilog's configured logger takes over.
+- `System.Text.Json` is referenced directly at 11.0.1 only to lift the 11.0.0 that Serilog.AspNetCore pulls in through
+  `Microsoft.Extensions.DependencyModel` (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), which fails CI's vulnerable
+  package check. Drop the reference once Serilog depends on a fixed version.
 - Schema changes: `dotnet ef migrations add <Name> -o Data/Migrations`; they're applied automatically at startup.
 - One-off import from the old SQLite store: `dotnet run -- --import-sqlite <path to usage.db> <watch folder>`.
