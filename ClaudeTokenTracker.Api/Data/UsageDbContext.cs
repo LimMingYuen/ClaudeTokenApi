@@ -52,7 +52,10 @@ public class UsageDbContext(DbContextOptions<UsageDbContext> options) : DbContex
                 Price(16, "claude-opus-5-5", true, 8m, 40m, 0.40m),
                 Price(17, "claude-fable-5-2", true, 16m, 80m, 0.40m),
                 Price(18, "claude-mythos-5-2", true, 16m, 80m, 0.40m),
-                Price(19, "claude-opus-5", true, 10m, 50m, 1.00m));
+                Price(19, "claude-opus-5", true, 10m, 50m, 1.00m),
+                Price(20, "claude-opus-5-6", false, 4m, 20m, 0.20m),
+                Price(21, "claude-sonnet-5-6", false, 2m, 10m, 0.10m),
+                Price(22, "claude-opus-5-6", true, 8m, 40m, 0.40m));
         });
     }
 

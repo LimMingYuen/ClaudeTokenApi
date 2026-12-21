@@ -17,7 +17,7 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -274,6 +274,39 @@ namespace ClaudeTokenTracker.Api.Data.Migrations
                             IsFast = true,
                             Model = "claude-opus-5",
                             OutputPerMTok = 50m
+                        },
+                        new
+                        {
+                            Id = 20,
+                            CacheReadPerMTok = 0.20m,
+                            CacheWrite1hPerMTok = 8m,
+                            CacheWrite5mPerMTok = 5.00m,
+                            InputPerMTok = 4m,
+                            IsFast = false,
+                            Model = "claude-opus-5-6",
+                            OutputPerMTok = 20m
+                        },
+                        new
+                        {
+                            Id = 21,
+                            CacheReadPerMTok = 0.10m,
+                            CacheWrite1hPerMTok = 4m,
+                            CacheWrite5mPerMTok = 2.50m,
+                            InputPerMTok = 2m,
+                            IsFast = false,
+                            Model = "claude-sonnet-5-6",
+                            OutputPerMTok = 10m
+                        },
+                        new
+                        {
+                            Id = 22,
+                            CacheReadPerMTok = 0.40m,
+                            CacheWrite1hPerMTok = 16m,
+                            CacheWrite5mPerMTok = 10.00m,
+                            InputPerMTok = 8m,
+                            IsFast = true,
+                            Model = "claude-opus-5-6",
+                            OutputPerMTok = 40m
                         });
                 });
 
