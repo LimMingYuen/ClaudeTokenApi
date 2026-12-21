@@ -84,7 +84,8 @@ production UI origins, and a 1-minute rescan.
   gets a null cost and adds nothing to the totals until a price row is added.
 - Prices are fixed on each row, so a changed or added `ModelPrices` row affects new rows only. `UsageHours` keeps the sum
   of its rows' costs. The `AddUsageCost` migration priced the rows that existed before it at standard speed with all
-  cache writes as 1-hour, since those rows have no duration split.
+  cache writes as 1-hour, since those rows have no duration split. `AddClaude56Prices` added Opus 5.6 and Sonnet 5.6
+  and priced their unpriced `UsageMessages` rows.
 - The cost is the API list price. On a Pro or Max subscription it is what the same usage would cost on the API, not
   the bill. Haiku 5.5's higher rate for prompts over 100K tokens is not applied.
 - The watcher queues every `*.jsonl` change, waits 500 ms for a burst of writes to settle, then ingests. It also scans
