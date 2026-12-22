@@ -36,6 +36,7 @@ try
     if (origins.Length == 0) throw new InvalidOperationException("Cors:AllowedOrigins must list the UI's origin(s).");
     builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
         p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
+    builder.Services.AddHostedService<DatabaseMigrationService>();
     builder.Services.AddSingleton<TranscriptIngestor>();
     builder.Services.AddSingleton<TranscriptWatcherService>();
     builder.Services.AddHostedService(sp => sp.GetRequiredService<TranscriptWatcherService>());
@@ -45,23 +46,20 @@ try
 
     var app = builder.Build();
 
-    using (var scope = app.Services.CreateScope())
+    var i = Array.IndexOf(args, "--import-sqlite");
+    if (i >= 0)
     {
-        var db = scope.ServiceProvider.GetRequiredService<UsageDbContext>();
-        await db.Database.MigrateAsync();
-
-        var i = Array.IndexOf(args, "--import-sqlite");
-        if (i >= 0)
+        if (i + 2 >= args.Length)
         {
-            if (i + 2 >= args.Length)
-            {
-                Console.WriteLine("Usage: --import-sqlite <path to usage.db> <watch folder of the transcripts>");
-                return;
-            }
-            var (read, added) = await SqliteImporter.ImportAsync(args[i + 1], args[i + 2], db);
-            Console.WriteLine($"Imported {added} new of {read} rows from {args[i + 1]}");
+            Console.WriteLine("Usage: --import-sqlite <path to usage.db> <watch folder of the transcripts>");
             return;
         }
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<UsageDbContext>();
+        await db.Database.MigrateAsync();
+        var (read, added) = await SqliteImporter.ImportAsync(args[i + 1], args[i + 2], db);
+        Console.WriteLine($"Imported {added} new of {read} rows from {args[i + 1]}");
+        return;
     }
 
     app.UseCors();
